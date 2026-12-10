@@ -2,6 +2,8 @@
 
 Use `joam-collection-release.zip` to put your PHP storefront on WhoGoHost, now GO54, at `https://joamcollectionconcepts.com.ng`. All hosting steps use the control panel and your browser. [WhoGoHost client portal](https://panel.whogohost.com/login) · [WhoGoHost hosting information](https://whogohost.com/grounding-page/)
 
+For a store that is already installed using the split release, follow [the production fix guide](PRODUCTION_FIX_GUIDE.md) to apply the incremental styling update.
+
 ## 1. Connect the domain and enable HTTPS
 
 1. Sign in to the WhoGoHost client portal, open your active Premium hosting service, and open its control panel. Current Premium shared hosting uses DirectAdmin. In DirectAdmin, use **Account Manager → Domain Setup** to confirm the domain is attached. If your service opens cPanel, use **Domains** and note the document root listed for your domain. [GO54 shared hosting plans](https://go54.com/shared-hosting/)
@@ -61,6 +63,6 @@ Use `joam-collection-release.zip` to put your PHP storefront on WhoGoHost, now G
 - Back up the MySQL database, `assets/uploads`, and `joam-private/settings.local.php` before changes. Keep backups with restricted access because they contain credentials and customer information. Preserve the private settings file and uploaded images when installing a new release.
 - A GO54 placeholder usually means the domain points at a different directory or a default `index.html` still loads. A `503` before setup commonly means the private config, database credentials, or schema is missing. Check the domain's error log for the exact cause. If the log reports an `open_basedir` restriction, ask GO54 to allow PHP to read the sibling `joam-private` directory.
 - If SSL reaches a different document root on an older DirectAdmin configuration, check that HTTPS uses the same `public_html` directory. Callback and webhook URLs must use the exact `base_url` hostname and HTTPS.
-- To build another release from the repo on Windows, run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build-release.ps1` from the project directory. The command replaces the local release ZIP.
+- To build another release from the repo on Windows, run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build-release.ps1` from the project directory. The command replaces the local release ZIP. The storefront and admin stylesheets ship as complete files with local fonts. The release builder checks their asset references with case-sensitive filenames. PowerShell is only needed to build the archive.
 
 For Laragon development, copy `settings.example.php` to `settings.local.php` in the repo, leave `base_url` empty, and set the credentials for a separate local database. Generate a setup token and run `setup.php` on the local site. The local settings file is excluded from the release ZIP.
