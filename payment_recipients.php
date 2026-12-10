@@ -1,12 +1,12 @@
 <?php
 declare(strict_types=1);
 
-function payment_recipient_details_migrate(): void
+function payment_install_recipient_details(PDO $pdo): void
 {
-    payment_add_column(db(), 'payment_recipients', 'bank_name', 'VARCHAR(150) NULL');
-    payment_add_column(db(), 'payment_recipients', 'bank_code', 'VARCHAR(30) NULL');
-    payment_add_column(db(), 'payment_recipients', 'account_number', 'VARCHAR(30) NULL');
-    payment_add_column(db(), 'payment_recipients', 'account_name', 'VARCHAR(150) NULL');
+    payment_add_column($pdo, 'payment_recipients', 'bank_name', 'VARCHAR(150) NULL');
+    payment_add_column($pdo, 'payment_recipients', 'bank_code', 'VARCHAR(30) NULL');
+    payment_add_column($pdo, 'payment_recipients', 'account_number', 'VARCHAR(30) NULL');
+    payment_add_column($pdo, 'payment_recipients', 'account_name', 'VARCHAR(150) NULL');
 }
 
 function payment_nigerian_banks(): array

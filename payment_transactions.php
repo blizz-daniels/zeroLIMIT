@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 function payment_transactions_page(): void
 {
-    payment_migrate();
     $transactions = db()->query(
         'SELECT pt.*, o.order_number, c.full_name, r.name AS recipient_name, r.subaccount_code
          FROM payment_transactions pt
@@ -31,7 +30,7 @@ function payment_transactions_page(): void
                     <td><?=money((float)($transaction['actual_paystack_fee'] ?? $transaction['expected_paystack_fee']))?><small><?= $transaction['actual_paystack_fee'] === null ? 'estimated' : 'actual' ?></small></td>
                     <td><b><?=money((float)$transaction['gross_amount'])?></b></td>
                     <td><?=money((float)$transaction['expected_net_amount'])?></td>
-                    <td><span class="admin-status <?=h($transaction['status'])?>"><?=h(ucfirst($transaction['status']))?></span></td>
+                    <td><span class="admin-status <?=h($transaction['status'])?>"><?= $transaction['status'] === 'paid_review' ? 'Paid, review stock' : h(ucfirst($transaction['status'])) ?></span></td>
                 </tr>
             <?php endforeach; ?>
             </tbody></table></div>

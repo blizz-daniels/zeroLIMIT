@@ -1,14 +1,13 @@
 <?php
 declare(strict_types=1);
 
-require __DIR__ . '/config.php';
-require_once __DIR__ . '/payments.php';
-require_once __DIR__ . '/payments_flow.php';
+require_once __DIR__ . '/bootstrap.php';
+require_once APP_PRIVATE . '/payments.php';
+require_once APP_PRIVATE . '/payments_flow.php';
 
 header('Content-Type: application/json; charset=utf-8');
 
 try {
-    payment_migrate();
     $lines = cart_lines();
     if (!$lines) throw new RuntimeException('Cart is empty.');
     $base = payment_cart_base_kobo($lines);

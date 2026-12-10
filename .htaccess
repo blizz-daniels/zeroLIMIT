@@ -1,0 +1,6 @@
+DirectoryIndex index.php
+Options -Indexes
+
+<FilesMatch "(?i)^(?:\.|(?!index\.php$|admin\.php$|pay\.php$|paystack_callback\.php$|paystack_webhook\.php$|payment_cart_quote\.php$|payment_quote\.php$|setup\.php$).*\.php$)|\.(?:sql|zip|log|ini|ps1|md|bak)$">
+    Require all denied
+</FilesMatch>

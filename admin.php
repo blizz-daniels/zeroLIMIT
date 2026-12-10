@@ -1,12 +1,13 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/bootstrap.php';
+
 $route = $_GET['page'] ?? '';
 if ($route === 'payments' || $route === 'payment-transactions') {
-    require __DIR__ . '/config.php';
-    require_once __DIR__ . '/payments.php';
-    require_once __DIR__ . '/payment_admin.php';
-    if ($route === 'payment-transactions') require_once __DIR__ . '/payment_transactions.php';
+    require_once APP_PRIVATE . '/payments.php';
+    require_once APP_PRIVATE . '/payment_admin.php';
+    if ($route === 'payment-transactions') require_once APP_PRIVATE . '/payment_transactions.php';
     admin_required();
     if ($route === 'payment-transactions') {
         payment_transactions_page();
@@ -21,11 +22,10 @@ if ($route === 'payments' || $route === 'payment-transactions') {
 }
 
 ob_start();
-require __DIR__ . '/admin.presentation.php';
+require APP_PRIVATE . '/admin.presentation.php';
 $html = ob_get_clean();
-require_once __DIR__ . '/payments.php';
+require_once APP_PRIVATE . '/payments.php';
 try {
-    payment_migrate();
     $html = str_replace('⚙ Settings</a>', '⚙ Settings</a><a href="admin.php?page=payments">₦ Payments</a>', $html);
     $html = str_replace('>Price<input', '>Recipient amount (net)<input', $html);
     $html = str_replace('>Discount price <small>(optional)</small><input', '>Sale recipient amount <small>(optional)</small><input', $html);
@@ -44,14 +44,8 @@ try {
             $html = str_replace('</main></body>', $panel . '</main></body>', $html);
         }
     }
-} catch (Throwable $ignored) {
-    /* Existing admin pages stay available if payment migration is temporarily unavailable. */
+} catch (Throwable $error) {
+    error_log('JOAM admin pricing: ' . $error);
 }
 
-/* The initial administrator credentials must never be rendered into the login form. */
-$html = preg_replace('~(<input\b(?=[^>]*\bname="email")[^>]*?)\svalue="[^"]*"~i', '$1', $html) ?? $html;
-$html = preg_replace('~(<input\b(?=[^>]*\bname="password")[^>]*?)\svalue="[^"]*"~i', '$1', $html) ?? $html;
-$html = str_replace('autocomplete="username"', 'autocomplete="off"', $html);
-$html = str_replace('autocomplete="current-password"', 'autocomplete="off"', $html);
-$html = preg_replace('~<p class="login-note">.*?</p>~s', '<p class="login-note">Enter your administrator credentials to continue.</p>', $html, 1) ?? $html;
 echo $html;

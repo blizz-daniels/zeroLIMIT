@@ -1,5 +1,5 @@
 <?php
-require __DIR__ . '/config.php';
+if (!defined('APP_PRIVATE')) { http_response_code(404); exit; }
 
 $page = $_GET['page'] ?? 'home';
 
@@ -16,60 +16,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $_SESSION['cart'][$key] = ['product_id'=>$id,'size'=>$size,'color'=>$color,'quantity'=>min($quantity + $existing, (int)$product['stock'])];
             flash('notice', $product['name'] . ' is in your bag.');
         }
-        redirect($_POST['return_to'] ?? 'index.php?page=cart');
-    }
-    if ($action === 'update_cart') {
-        foreach ($_POST['quantities'] ?? [] as $key => $quantity) {
-            if (!isset($_SESSION['cart'][$key])) continue;
-            $quantity = (int)$quantity; if ($quantity < 1) unset($_SESSION['cart'][$key]); else $_SESSION['cart'][$key]['quantity'] = min($quantity, 99);
-        }
-        foreach ($_POST['remove'] ?? [] as $key => $_) unset($_SESSION['cart'][$key]);
-        flash('notice', 'Your bag has been updated.'); redirect('index.php?page=cart');
-    }
-    if ($action === 'place_order') {
-        $required = ['full_name'=>'Full name','phone'=>'Phone number','state'=>'State','city'=>'City/Town','address'=>'Delivery address'];
-        foreach ($required as $field=>$label) if (trim($_POST[$field] ?? '') === '') { flash('notice', "$label is required."); redirect('index.php?page=checkout'); }
-        $lines = cart_lines(); if (!$lines) { flash('notice','Your bag is empty.'); redirect('index.php?page=shop'); }
-        $pdo = db(); $pdo->beginTransaction();
-        try {
-            $subtotal = 0;
-            foreach ($lines as $line) {
-                $stock = $pdo->prepare('SELECT stock,status FROM products WHERE id=? FOR UPDATE'); $stock->execute([$line['id']]); $availability=$stock->fetch();
-                if (!$availability || $availability['status'] !== 'active' || $availability['stock'] < $line['quantity']) throw new RuntimeException($line['name'] . ' no longer has enough stock.');
-                $subtotal += $line['line_total'];
-            }
-            $fee = $subtotal >= (float)setting('free_delivery_threshold','75') ? 0 : (float)setting('delivery_fee','5');
-            $customer = $pdo->prepare('INSERT INTO customers (full_name,phone,email) VALUES (?,?,?)'); $customer->execute([trim($_POST['full_name']),trim($_POST['phone']),trim($_POST['email'] ?? '')]);
-            $number = 'VEL-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(3)));
-            $order = $pdo->prepare('INSERT INTO orders (order_number,customer_id,state,city,address,landmark,subtotal,delivery_fee,total) VALUES (?,?,?,?,?,?,?,?,?)');
-            $order->execute([$number,$pdo->lastInsertId(),trim($_POST['state']),trim($_POST['city']),trim($_POST['address']),trim($_POST['landmark'] ?? ''),$subtotal,$fee,$subtotal+$fee]); $orderId=(int)$pdo->lastInsertId();
-            $item = $pdo->prepare('INSERT INTO order_items (order_id,product_id,product_name,product_image,selected_size,selected_color,quantity,unit_price,subtotal) VALUES (?,?,?,?,?,?,?,?,?)');
-            $reduce = $pdo->prepare('UPDATE products SET stock=stock-? WHERE id=?');
-            foreach ($lines as $line) { $item->execute([$orderId,$line['id'],$line['name'],$line['image'],$line['selected_size'],$line['selected_color'],$line['quantity'],$line['unit_price'],$line['line_total']]); $reduce->execute([$line['quantity'],$line['id']]); }
-            $pdo->commit(); $_SESSION['cart']=[]; redirect('index.php?page=confirmation&id='.$orderId);
-        } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); flash('notice', $e->getMessage()); redirect('index.php?page=checkout'); }
+        $returnTo = $_POST['return_to'] ?? '';
+        redirect(is_string($returnTo) && preg_match('/\Aindex\.php\?page=product&id=\d+\z/', $returnTo)
+            ? $returnTo : 'index.php?page=cart');
     }
 }
 
 if ($page === 'home') home_page();
 elseif ($page === 'shop' || $page === 'new') shop_page($page === 'new');
 elseif ($page === 'product') product_page();
-elseif ($page === 'cart') cart_page();
-elseif ($page === 'checkout') checkout_page();
 elseif ($page === 'confirmation') confirmation_page();
 elseif ($page === 'size-guide') size_guide_page();
-elseif ($page === 'about' || $page === 'contact') information_page($page);
+elseif ($page === 'contact') contact_page();
+elseif ($page === 'about') information_page($page);
 else { http_response_code(404); render_header('Not found'); echo '<section class="empty-state"><p class="eyebrow">404</p><h1>That page slipped away.</h1><a class="button" href="index.php">Back home</a></section>'; render_footer(); }
 
 function home_page(): void {
-    $pdo = db(); $categories=$pdo->query("SELECT * FROM categories WHERE active=1 AND name IN ('Native Sets','Heritage Tunics','Tracksuits','Hoodies & Lounge','Polos','Matching Sets') ORDER BY FIELD(name,'Native Sets','Heritage Tunics','Tracksuits','Hoodies & Lounge','Polos','Matching Sets')")->fetchAll();
+    $pdo = db(); $categories=$pdo->query("SELECT * FROM categories WHERE active=1 AND name IN ('Shirts','Trousers','Casuals','Native') ORDER BY FIELD(name,'Shirts','Trousers','Casuals','Native')")->fetchAll();
     $featured=$pdo->query('SELECT p.*,c.name category FROM products p JOIN categories c ON c.id=p.category_id WHERE p.status="active" AND p.is_featured=1 ORDER BY p.created_at DESC LIMIT 4')->fetchAll();
     $new=$pdo->query('SELECT p.*,c.name category FROM products p JOIN categories c ON c.id=p.category_id WHERE p.status="active" AND p.is_new=1 ORDER BY p.created_at DESC LIMIT 4')->fetchAll();
     render_header(); ?>
     <section class="hero"><div class="hero-copy"><p class="eyebrow">JOAM COLLECTION · HERITAGE IN MOTION</p><h1>Dress with<br><i>distinction.</i></h1><p>Native sets, heritage tunics, and coordinated essentials that make an entrance without saying a word.</p><div class="button-row"><a class="button" href="index.php?page=shop">Shop the collection <span>→</span></a><a class="text-link" href="#collections">Explore categories <span>↓</span></a></div></div><div class="hero-image"><div class="hero-image-caption">Every piece carries a <em>signature.</em></div></div><div class="hero-orbit">NEW<br>JOAM<br><b>✦</b></div></section>
     <section class="section category-section" id="collections"><div class="section-heading"><div><p class="eyebrow">THE JOAM WARDROBE</p><h2>Made for every <i>entrance.</i></h2></div><a class="text-link" href="index.php?page=shop">View all pieces →</a></div><div class="category-grid"><?php foreach($categories as $index=>$c): ?><a href="index.php?page=shop&category=<?=urlencode($c['name'])?>" class="category-card cat-<?=$index%6?>"><span><?=h($c['name'])?></span><small><?=h($c['description'])?></small><b>↗</b></a><?php endforeach; ?></div></section>
     <section class="section products-section"><div class="section-heading"><div><p class="eyebrow">THE SIGNATURE EDIT</p><h2>Designed to be <i>remembered.</i></h2></div><a class="text-link" href="index.php?page=shop">Shop the edit →</a></div><div class="product-grid"><?php foreach($featured as $product) product_card($product); ?></div></section>
-    <section class="editorial"><div class="editorial-photo"></div><div class="editorial-copy"><p class="eyebrow">THE JOAM POINT OF VIEW</p><h2>Rooted in craft. <i>Ready for now.</i></h2><p>JOAM brings modern energy to heritage forms, from expressive native sets to polished everyday layers.</p><a class="button light" href="index.php?page=shop&category=Native+Sets">Explore native sets <span>→</span></a></div></section>
+    <section class="editorial"><div class="editorial-photo"></div><div class="editorial-copy"><p class="eyebrow">THE JOAM POINT OF VIEW</p><h2>Rooted in craft. <i>Ready for now.</i></h2><p>JOAM brings modern energy to heritage forms, from expressive native pieces to polished everyday layers.</p><a class="button light" href="index.php?page=shop&category=Native">Explore native <span>→</span></a></div></section>
     <section class="section products-section"><div class="section-heading"><div><p class="eyebrow">JUST LANDED</p><h2>New to the <i>royal edit.</i></h2></div><a class="text-link" href="index.php?page=new">See new arrivals →</a></div><div class="product-grid"><?php foreach($new as $product) product_card($product); ?></div></section>
     <section class="values"><article><span>01</span><h3>Signature detail</h3><p>Distinct prints, trims, and embroidery with purpose.</p></article><article><span>02</span><h3>Heritage, reworked</h3><p>Traditional references expressed with a modern eye.</p></article><article><span>03</span><h3>Comfort in form</h3><p>Pieces meant to move with every occasion.</p></article><article><span>04</span><h3>Find your fit</h3><p>Clear garment measurements for confident ordering.</p></article></section>
     <section class="cta"><p class="eyebrow">THE JOAM COLLECTION</p><h2>Make every entrance<br><i>your own.</i></h2><div class="button-row center"><a class="button" href="index.php?page=shop">Enter the collection <span>→</span></a><a class="text-link" href="index.php?page=size-guide">View size guide</a></div></section>
@@ -102,15 +72,23 @@ function product_page(): void {
     <?php render_footer();
 }
 
-function cart_page(): void { $lines=cart_lines(); render_header('Your Bag'); ?>
-    <section class="simple-heading"><p class="eyebrow">your selection</p><h1>Your <i>bag.</i></h1></section><?php if(!$lines):?><section class="empty-state"><p>Your bag is waiting for something lovely.</p><a class="button" href="index.php?page=shop">Explore the shop <span>→</span></a></section><?php else: ?><section class="cart-layout"><form method="post" class="cart-items"><?=csrf_input()?><input type="hidden" name="action" value="update_cart"><?php foreach($lines as $line):?><article class="cart-line"><img src="<?=h($line['image'])?>" alt="<?=h($line['name'])?>"><div><p><?=h($line['category'])?></p><h3><?=h($line['name'])?></h3><?php if($line['selected_size']):?><small>Size: <?=h($line['selected_size'])?></small><?php endif;?><?php if($line['selected_color']):?><small>Colour: <?=h($line['selected_color'])?></small><?php endif;?></div><label class="inline-qty">Qty <input type="number" min="1" name="quantities[<?=h($line['cart_key'])?>]" value="<?=$line['quantity']?>"></label><strong><?=money($line['line_total'])?></strong><button name="remove[<?=h($line['cart_key'])?>]" value="1" class="remove" aria-label="Remove <?=h($line['name'])?>">×</button></article><?php endforeach;?><button class="text-link update">Update bag →</button></form><aside class="order-summary"><p class="eyebrow">order summary</p><h2>A few steps <i>away.</i></h2><div><span>Subtotal</span><b><?=money(cart_total())?></b></div><div><span>Delivery</span><b><?=cart_total()>=(float)setting('free_delivery_threshold','75')?'Free':'At checkout'?></b></div><hr><div class="grand"><span>Total</span><b><?=money(cart_total())?></b></div><a class="button wide" href="index.php?page=checkout">Proceed to checkout <span>→</span></a><a class="text-link centered" href="index.php?page=shop">Continue shopping</a></aside></section><?php endif; render_footer(); }
-
-function checkout_page(): void { $lines=cart_lines(); if(!$lines){flash('notice','Your bag is empty.');redirect('index.php?page=shop');}$subtotal=cart_total();$fee=$subtotal>=(float)setting('free_delivery_threshold','75')?0:(float)setting('delivery_fee','5');render_header('Checkout'); ?>
-    <section class="checkout-header"><a href="index.php?page=cart">← Back to bag</a><h1>Delivery <i>details.</i></h1><p>Almost there. Tell us where your new favourites are heading.</p></section><section class="checkout-layout"><form method="post" class="checkout-form"><?=csrf_input()?><input type="hidden" name="action" value="place_order"><h2>Customer information</h2><div class="form-grid"><label>Full name<input required name="full_name" autocomplete="name"></label><label>Phone number<input required name="phone" autocomplete="tel" type="tel"></label><label class="full">Email address <small>(for order updates)</small><input name="email" autocomplete="email" type="email"></label></div><h2>Delivery information</h2><div class="form-grid"><label>State<input required name="state" autocomplete="address-level1"></label><label>City / Town<input required name="city" autocomplete="address-level2"></label><label class="full">Full delivery address<textarea required name="address" autocomplete="street-address" rows="3"></textarea></label><label class="full">Landmark or additional instructions <small>(optional)</small><input name="landmark"></label></div><button class="button wide">Place order <span>→</span></button><p class="payment-note">No account required. We’ll contact you to confirm delivery.</p></form><aside class="order-summary checkout-summary"><p class="eyebrow">your order</p><?php foreach($lines as $line):?><div class="summary-product"><img src="<?=h($line['image'])?>" alt=""><span><?=h($line['name'])?><small>× <?=$line['quantity']?><?= $line['selected_size']?' · '.h($line['selected_size']):'' ?></small></span><b><?=money($line['line_total'])?></b></div><?php endforeach;?><hr><div><span>Subtotal</span><b><?=money($subtotal)?></b></div><div><span>Delivery</span><b><?=$fee?money($fee):'Free'?></b></div><hr><div class="grand"><span>Total</span><b><?=money($subtotal+$fee)?></b></div></aside></section>
-    <?php render_footer(); }
-
-function confirmation_page(): void { $id=(int)($_GET['id']??0);$stmt=db()->prepare('SELECT o.*,c.full_name,c.phone,c.email FROM orders o JOIN customers c ON c.id=o.customer_id WHERE o.id=?');$stmt->execute([$id]);$order=$stmt->fetch();if(!$order)redirect('index.php');$items=db()->prepare('SELECT * FROM order_items WHERE order_id=?');$items->execute([$id]);render_header('Order Received'); ?>
-    <section class="confirmation"><div class="checkmark">✓</div><p class="eyebrow">order received</p><h1>It’s on its <i>way.</i></h1><p>Thank you, <?=h(explode(' ',$order['full_name'])[0])?>. We’ve received your order and will contact you shortly to confirm delivery.</p><div class="confirmation-number">Order <b><?=h($order['order_number'])?></b><span class="status <?=order_status_class($order['status'])?>"><?=h($order['status'])?></span></div><div class="confirmation-grid"><section><h3>Order details</h3><?php foreach($items->fetchAll() as $item):?><div><span><?=h($item['product_name'])?> × <?=$item['quantity']?></span><b><?=money((float)$item['subtotal'])?></b></div><?php endforeach;?><div class="total"><span>Total</span><b><?=money((float)$order['total'])?></b></div></section><section><h3>Delivery to</h3><p><?=h($order['full_name'])?><br><?=h($order['address'])?><br><?=h($order['city'])?>, <?=h($order['state'])?><br><?=h($order['phone'])?></p><small>Ordered <?=date('F j, Y',strtotime($order['created_at']))?></small></section></div><a class="button" href="index.php?page=shop">Keep exploring <span>→</span></a></section>
+function confirmation_page(): void {
+    $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
+    if (empty($_SESSION['confirmed_orders'][$id])) {
+        http_response_code(404);
+        render_header('Order unavailable');
+        echo '<section class="empty-state"><p>This order confirmation is unavailable in this browser. Contact JOAM for help.</p></section>';
+        render_footer();
+        return;
+    }
+    $stmt = db()->prepare("SELECT o.*,c.full_name,c.phone FROM orders o JOIN customers c ON c.id=o.customer_id WHERE o.id=? AND o.payment_status IN ('paid','paid_review')");
+    $stmt->execute([$id]);
+    $order = $stmt->fetch();
+    if (!$order) redirect('index.php');
+    $items = db()->prepare('SELECT * FROM order_items WHERE order_id=?');
+    $items->execute([$id]);
+    render_header('Order received'); ?>
+    <section class="confirmation"><div class="checkmark">✓</div><p class="eyebrow">order received</p><h1>Payment <i>received.</i></h1><p>Thank you, <?=h(explode(' ', $order['full_name'])[0])?>. <?= $order['payment_status'] === 'paid_review' ? 'We are checking availability and will contact you with next steps.' : 'We will contact you to confirm delivery.' ?></p><div class="confirmation-number">Order <b><?=h($order['order_number'])?></b><span class="status <?=order_status_class($order['status'])?>"><?=h($order['status'])?></span></div><div class="confirmation-grid"><section><h3>Order details</h3><?php foreach($items->fetchAll() as $item):?><div><span><?=h($item['product_name'])?> × <?=$item['quantity']?></span><b><?=money((float)$item['subtotal'])?></b></div><?php endforeach;?><div class="total"><span>Total</span><b><?=money((float)$order['total'])?></b></div></section><section><h3>Delivery to</h3><p><?=h($order['full_name'])?><br><?=h($order['address'])?><br><?=h($order['city'])?>, <?=h($order['state'])?><br><?=h($order['phone'])?></p><small>Ordered <?=date('F j, Y',strtotime($order['created_at']))?></small></section></div><a class="button" href="index.php?page=shop">Keep exploring <span>→</span></a></section>
     <?php render_footer(); }
 
 function size_guide_page(): void { render_header('Size Guide'); ?>
@@ -119,6 +97,10 @@ function size_guide_page(): void { render_header('Size Guide'); ?>
     <section class="size-guide-callout"><img src="assets/joam-logo.jpeg" alt="JOAM Collection crest"><div><p class="eyebrow">CONFIDENTLY JOAM</p><h2>Fit is part of the <i>statement.</i></h2><p>Each collection has its own proportions. Always use the chart shown here rather than a size from another brand.</p></div></section>
     <?php render_footer(); }
 
+function contact_page(): void { render_header('Contact'); ?>
+    <section class="contact-page"><p class="eyebrow">SAY HELLO</p><h1>We would <i>love to hear from you.</i></h1><div class="contact-columns"><p>Have a question about an order, size, or one of the pieces in the collection? Our team is here to help.</p><div class="contact-details"><h3>Visit or message JOAM</h3><p><strong>JOAM Collection</strong><br>Plot 25 Block 28 Kemta Housing Estate<br>Idi-Aba, Abeokuta, Ogun State<br>Nigeria</p><p><strong>Call or WhatsApp</strong><br><a href="tel:+2348149590180">+234 814 959 0180</a><br><a href="tel:+2348105027296">+234 810 502 7296</a></p><p><strong>Email</strong><br><a href="mailto:<?=h(setting('contact_email'))?>"><?=h(setting('contact_email'))?></a></p></div></div></section>
+    <?php render_footer(); }
+
 function information_page(string $page): void { render_header(ucfirst($page)); $isContact=$page==='contact'; ?>
-    <section class="info-page"><p class="eyebrow"><?=$isContact?'SAY HELLO':'THE JOAM STORY'?></p><h1><?=$isContact?'We would <i>love to hear from you.</i>':'Modern essentials, <i>made to be lived in.</i>'?></h1><div class="info-columns"><p><?= $isContact ? 'Have a question about an order, size, or one of the pieces in the collection? Our team is here to help.' : 'JOAM is a contemporary menswear collection built around expressive shirting and everyday ease. We select confident patterns, grounded colour, and clean proportions that make getting dressed feel simple.' ?></p><div><h3><?=$isContact?'Contact':'Delivery & returns'?></h3><?php if($isContact):?><p><?=h(setting('contact_email'))?><br><?=h(setting('contact_phone'))?><br><?=h(setting('store_address'))?></p><?php else:?><p>We’ll confirm each order before dispatching it. Delivery is complimentary for orders above <?=money((float)setting('free_delivery_threshold','50000'))?>.</p><?php endif;?></div></div></section>
+    <section class="info-page"><p class="eyebrow"><?=$isContact?'SAY HELLO':'THE JOAM STORY'?></p><h1><?=$isContact?'We would <i>love to hear from you.</i>':'Modern essentials, <i>made to be lived in.</i>'?></h1><div class="info-columns"><p><?= $isContact ? 'Have a question about an order, size, or one of the pieces in the collection? Our team is here to help.' : 'JOAM is a contemporary menswear collection built around expressive shirting and everyday ease. We select confident patterns, grounded colour, and clean proportions that make getting dressed feel simple.' ?></p><div><h3><?=$isContact?'Contact':'Delivery & returns'?></h3><?php if($isContact):?><p><?=h(setting('contact_email'))?><br><?=h(setting('contact_phone'))?><br><?=h(setting('store_address'))?></p><?php else:?><p>Please <a href="index.php?page=contact">contact JOAM</a> for delivery estimates and help with returns or exchanges.</p><?php endif;?></div></div></section>
     <?php render_footer(); }

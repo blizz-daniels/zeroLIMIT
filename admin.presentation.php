@@ -9,6 +9,5 @@ echo strtr($html, [
     '<title>Veloura Studio</title>' => '<title>JOAM Collection Admin</title>',
     'Vel<span>o</span>ura<small>administration</small>' => 'JOAM<small>administration</small>',
     'Vel<span>o</span>ura<small>studio panel</small>' => 'JOAM<small>collection admin</small>',
-    'admin@veloura.test' => 'admin@joamcollection.test',
     'veloura studio' => 'joam collection admin',
 ]);

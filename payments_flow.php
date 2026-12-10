@@ -3,19 +3,107 @@ declare(strict_types=1);
 
 function payment_cart_base_kobo(array $lines): int { $base=0;foreach($lines as $line){$amount=$line['discount_price']!==null?(string)$line['discount_price']:(string)$line['price'];$base+=payment_decimal_to_kobo($amount)*(int)$line['quantity'];}return $base; }
 function payment_cart_quote(array $lines): array {
-    payment_migrate();if(!$lines)throw new RuntimeException('Your bag is empty.');$recipientIds=[];foreach($lines as $line){if(empty($line['recipient_id']))throw new RuntimeException('One or more items are not assigned to a Paystack recipient yet.');$recipientIds[(int)$line['recipient_id']]=true;}
-    if(count($recipientIds)!==1)throw new RuntimeException('Items for different recipients must be purchased in separate orders.');$recipient=payment_get_recipient((int)array_key_first($recipientIds));if(!$recipient||!preg_match('/^ACCT_[A-Za-z0-9]+$/',$recipient['subaccount_code']))throw new RuntimeException('The Paystack recipient/subaccount for these items is not configured correctly.');
+    if(!$lines)throw new DomainException('Your bag is empty.');$recipientIds=[];foreach($lines as $line){if(empty($line['recipient_id']))throw new DomainException('One or more items are currently unavailable for online payment. Please contact JOAM.');$recipientIds[(int)$line['recipient_id']]=true;}
+    if(count($recipientIds)!==1)throw new DomainException('Items for different recipients must be purchased in separate orders.');$recipient=payment_get_recipient((int)array_key_first($recipientIds));if(!$recipient||!preg_match('/^ACCT_[A-Za-z0-9]+$/',$recipient['subaccount_code']))throw new DomainException('Online payment is unavailable for these items. Please contact JOAM.');
     $base=payment_cart_base_kobo($lines);$service=payment_ceil_div($base*payment_fee_settings()['service_bps'],10000);$quote=payment_quote_with_target($base,$service);$quote['recipient']=$recipient;return $quote;
 }
-function payment_required_checkout_field(string $field,string $label): string {$value=trim((string)($_POST[$field]??''));if($value==='')throw new RuntimeException($label.' is required.');return $value;}
+function payment_checkout_field(string $field, string $label, int $limit, bool $required = true): string {
+    $value = $_POST[$field] ?? '';
+    if (!is_string($value)) throw new DomainException('Enter a valid ' . $label . '.');
+    $value = trim($value);
+    if ($required && $value === '') throw new DomainException($label . ' is required.');
+    if (strlen($value) > $limit) throw new DomainException($label . ' is too long.');
+    return $value;
+}
+
+function payment_resume_order(): ?int {
+    $id = (int)($_SESSION['pending_payment_order'] ?? 0);
+    $checkout = $_SESSION['checkout_orders'][$id] ?? null;
+    return $checkout && $checkout['cart'] === cart() ? $id : null;
+}
+
+function payment_checkout_enabled(): bool {
+    if (!payment_keys_ready() || payment_callback_url() === '') return false;
+    return app_setting('paystack_mode') === 'live' || app_setting('base_url') === '' || admin_signed_in();
+}
+
+function payment_complete_checkout(int $orderId): never {
+    if (payment_resume_order() === $orderId) $_SESSION['cart'] = [];
+    if ((int)($_SESSION['pending_payment_order'] ?? 0) === $orderId) unset($_SESSION['pending_payment_order']);
+    unset($_SESSION['checkout_orders'][$orderId]);
+    $_SESSION['confirmed_orders'][$orderId] = true;
+    $_SESSION['confirmed_orders'] = array_slice($_SESSION['confirmed_orders'], -10, null, true);
+    redirect('index.php?page=confirmation&id=' . $orderId);
+}
+
 function payment_create_order_from_checkout(): never {
-    verify_csrf();payment_migrate();$pdo=null;
-    try{$fullName=payment_required_checkout_field('full_name','Full name');$phone=payment_required_checkout_field('phone','Phone number');$email=payment_required_checkout_field('email','Email address');if(!filter_var($email,FILTER_VALIDATE_EMAIL))throw new RuntimeException('Enter a valid email address for Paystack payment updates.');$state=payment_required_checkout_field('state','State');$city=payment_required_checkout_field('city','City/Town');$address=payment_required_checkout_field('address','Delivery address');if(!payment_keys_ready())throw new RuntimeException('Payments are not ready yet. The administrator must configure Paystack keys first.');
-        $lines=cart_lines();$quote=payment_cart_quote($lines);$pdo=db();$pdo->beginTransaction();foreach($lines as $line){$stock=$pdo->prepare('SELECT stock,status FROM products WHERE id=? FOR UPDATE');$stock->execute([$line['id']]);$available=$stock->fetch();if(!$available||$available['status']!=='active'||(int)$available['stock']<(int)$line['quantity'])throw new RuntimeException($line['name'].' no longer has enough stock.');}
-        $customer=$pdo->prepare('INSERT INTO customers (full_name,phone,email) VALUES (?,?,?)');$customer->execute([$fullName,$phone,$email]);$number='ZL-'.date('ymd').'-'.strtoupper(bin2hex(random_bytes(3)));$reference=payment_reference($number);
-        /* delivery_fee remains in the existing order schema for history compatibility and is always zero. */
-        $order=$pdo->prepare('INSERT INTO orders (order_number,customer_id,state,city,address,landmark,subtotal,delivery_fee,total,base_subtotal,service_charge,paystack_fee,payment_total,recipient_id,payment_status,paystack_reference) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');$order->execute([$number,$pdo->lastInsertId(),$state,$city,$address,trim((string)($_POST['landmark']??'')),payment_kobo_to_naira($quote['base_kobo']),'0.00',payment_kobo_to_naira($quote['gross_kobo']),payment_kobo_to_naira($quote['base_kobo']),payment_kobo_to_naira($quote['service_kobo']),payment_kobo_to_naira($quote['paystack_kobo']),payment_kobo_to_naira($quote['gross_kobo']),$quote['recipient']['id'],'pending',$reference]);$orderId=(int)$pdo->lastInsertId();
-        $item=$pdo->prepare('INSERT INTO order_items (order_id,product_id,product_name,product_image,selected_size,selected_color,quantity,unit_price,subtotal) VALUES (?,?,?,?,?,?,?,?,?)');foreach($lines as $line){$unit=$line['discount_price']!==null?(string)$line['discount_price']:(string)$line['price'];$item->execute([$orderId,$line['id'],$line['name'],$line['image'],$line['selected_size'],$line['selected_color'],$line['quantity'],$unit,payment_kobo_to_naira(payment_decimal_to_kobo($unit)*(int)$line['quantity'])]);}
-        $transaction=$pdo->prepare('INSERT INTO payment_transactions (order_id,recipient_id,reference_code,base_amount,service_charge,expected_paystack_fee,gross_amount,expected_net_amount,status) VALUES (?,?,?,?,?,?,?,?,"pending")');$transaction->execute([$orderId,$quote['recipient']['id'],$reference,payment_kobo_to_naira($quote['base_kobo']),payment_kobo_to_naira($quote['service_kobo']),payment_kobo_to_naira($quote['paystack_kobo']),payment_kobo_to_naira($quote['gross_kobo']),payment_kobo_to_naira($quote['expected_net_kobo'])]);$pdo->commit();$_SESSION['pending_payment_order']=$orderId;$_SESSION['cart']=[];redirect('pay.php?order='.$orderId);
-    }catch(Throwable $error){if($pdo instanceof PDO&&$pdo->inTransaction())$pdo->rollBack();flash('notice',$error->getMessage());redirect('index.php?page=checkout');}
+    verify_csrf();
+    if ($pending = payment_resume_order()) redirect('pay.php?order=' . $pending);
+
+    $pdo = db();
+    try {
+        if (!payment_checkout_enabled()) throw new DomainException('Payments are temporarily unavailable. Please contact JOAM for help.');
+        $fullName = payment_checkout_field('full_name', 'Full name', 150);
+        $phone = payment_checkout_field('phone', 'Phone number', 50);
+        $email = payment_checkout_field('email', 'Email address', 150);
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) throw new DomainException('Enter a valid email address.');
+        $state = payment_checkout_field('state', 'State', 100);
+        $city = payment_checkout_field('city', 'City or town', 100);
+        $address = payment_checkout_field('address', 'Delivery address', 5000);
+        $landmark = payment_checkout_field('landmark', 'Delivery instructions', 255, false);
+
+        $pdo->beginTransaction();
+        $quantities = [];
+        foreach (cart() as $line) {
+            $id = (int)$line['product_id'];
+            $quantities[$id] = ($quantities[$id] ?? 0) + (int)$line['quantity'];
+        }
+        if ($quantities === []) throw new DomainException('Your bag is empty.');
+        ksort($quantities);
+        $stock = $pdo->prepare('SELECT stock,status,name FROM products WHERE id=? FOR UPDATE');
+        foreach ($quantities as $id => $quantity) {
+            $stock->execute([$id]);
+            $product = $stock->fetch();
+            if (!$product || $product['status'] !== 'active' || $quantity > (int)$product['stock']) {
+                throw new DomainException('An item in your bag no longer has enough stock.');
+            }
+        }
+
+        $lines = cart_lines();
+        $quote = payment_cart_quote($lines);
+        if ($quote['gross_kobo'] > 9_999_999_999) throw new DomainException('This order is too large to process online. Please contact JOAM.');
+        $pdo->prepare('INSERT INTO customers (full_name,phone,email) VALUES (?,?,?)')->execute([$fullName, $phone, $email]);
+        $customerId = $pdo->lastInsertId();
+        $number = 'JOAM-' . date('ymd') . '-' . strtoupper(bin2hex(random_bytes(6)));
+        $reference = payment_reference($number);
+        $base = payment_kobo_to_naira($quote['base_kobo']);
+        $gross = payment_kobo_to_naira($quote['gross_kobo']);
+        $service = payment_kobo_to_naira($quote['service_kobo']);
+        $fee = payment_kobo_to_naira($quote['paystack_kobo']);
+        $recipientId = $quote['recipient']['id'];
+
+        $order = $pdo->prepare("INSERT INTO orders (order_number,customer_id,state,city,address,landmark,subtotal,delivery_fee,total,base_subtotal,service_charge,paystack_fee,payment_total,recipient_id,payment_status,paystack_reference) VALUES (?,?,?,?,?,?,?,0,?,?,?,?,?,?,'pending',?)");
+        $order->execute([$number, $customerId, $state, $city, $address, $landmark, $base, $gross, $base, $service, $fee, $gross, $recipientId, $reference]);
+        $orderId = (int)$pdo->lastInsertId();
+
+        $item = $pdo->prepare('INSERT INTO order_items (order_id,product_id,product_name,product_image,selected_size,selected_color,quantity,unit_price,subtotal) VALUES (?,?,?,?,?,?,?,?,?)');
+        foreach ($lines as $line) {
+            $unit = (string)($line['discount_price'] ?? $line['price']);
+            $subtotal = payment_kobo_to_naira(payment_decimal_to_kobo($unit) * $line['quantity']);
+            $item->execute([$orderId, $line['id'], $line['name'], $line['image'], $line['selected_size'], $line['selected_color'], $line['quantity'], $unit, $subtotal]);
+        }
+        $transaction = $pdo->prepare("INSERT INTO payment_transactions (order_id,recipient_id,reference_code,base_amount,service_charge,expected_paystack_fee,gross_amount,expected_net_amount,status) VALUES (?,?,?,?,?,?,?,?,'pending')");
+        $transaction->execute([$orderId, $recipientId, $reference, $base, $service, $fee, $gross, payment_kobo_to_naira($quote['expected_net_kobo'])]);
+        $pdo->commit();
+
+        $_SESSION['pending_payment_order'] = $orderId;
+        $_SESSION['checkout_orders'][$orderId] = ['reference' => $reference, 'cart' => cart()];
+        $_SESSION['checkout_orders'] = array_slice($_SESSION['checkout_orders'], -10, null, true);
+        redirect('pay.php?order=' . $orderId);
+    } catch (Throwable $error) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        if (!$error instanceof DomainException) error_log('JOAM checkout: ' . $error);
+        flash('notice', $error instanceof DomainException ? $error->getMessage() : 'Checkout could not start. Please try again.');
+        redirect('index.php?page=checkout');
+    }
 }

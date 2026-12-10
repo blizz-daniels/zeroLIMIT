@@ -6,20 +6,31 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (ownId && !ids.includes(ownId)) ids.push(ownId);
   if (!ids.length) return;
 
+  const showPrice = (element, amount, note) => {
+    const price = document.createElement('span');
+    price.textContent = amount;
+    const label = document.createElement('small');
+    label.textContent = note;
+    element.replaceChildren(price, label);
+  };
+
   try {
-    const response = await fetch(`payment_quote.php?ids=${encodeURIComponent(ids.join(','))}`, { credentials: 'same-origin' });
-    const data = response.ok ? await response.json() : null;
-    if (!data?.status) return;
+    const quotes = {};
+    for (let offset = 0; offset < ids.length; offset += 30) {
+      const batch = ids.slice(offset, offset + 30);
+      const response = await fetch(`payment_quote.php?ids=${encodeURIComponent(batch.join(','))}`);
+      if (response.ok) Object.assign(quotes, (await response.json()).quotes);
+    }
 
     for (const link of links) {
       const id = new URL(link.href, location.href).searchParams.get('id');
-      const quote = data.quotes[id];
+      const quote = quotes[id];
       const price = link.closest('.product-card')?.querySelector('.price');
-      if (quote && price) price.innerHTML = `<span>${quote.price}</span><small>final price</small>`;
+      if (quote && price) showPrice(price, quote.price, 'final price');
     }
-    if (ownId && data.quotes[ownId]) {
+    if (ownId && quotes[ownId]) {
       const price = document.querySelector('.product-info .price.large');
-      if (price) price.innerHTML = `<span>${data.quotes[ownId].price}</span><small>final price, including payment charges</small>`;
+      if (price) showPrice(price, quotes[ownId].price, 'final price, including payment charges');
     }
   } catch (_) {
     /* Keep the server-rendered price if the optional quote request is unavailable. */
