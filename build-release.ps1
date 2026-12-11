@@ -1,9 +1,15 @@
+param(
+    [switch]$ProductionFix,
+    [string]$OutputDirectory = $PSScriptRoot
+)
+
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
-$release = Join-Path $PSScriptRoot 'joam-collection-release.zip'
-$temporary = Join-Path $PSScriptRoot ('.joam-release-' + [guid]::NewGuid().ToString('N') + '.zip')
+$releaseName = if ($ProductionFix) { 'joam-collection-production-fix.zip' } else { 'joam-collection-release.zip' }
+$release = Join-Path $OutputDirectory $releaseName
+$temporary = Join-Path $OutputDirectory ('.joam-release-' + [guid]::NewGuid().ToString('N') + '.zip')
 $publicFiles = @(
     '.htaccess', 'bootstrap.php', 'index.php', 'admin.php', 'setup.php', 'pay.php',
     'paystack_callback.php', 'paystack_webhook.php', 'payment_quote.php', 'payment_cart_quote.php'
@@ -13,28 +19,56 @@ $privateFiles = @(
     'admin.presentation.php', 'admin.legacy.php', 'cart.php', 'checkout.php', 'payments.php',
     'payments_flow.php', 'payment_admin.php', 'payment_recipients.php', 'payment_transactions.php'
 )
-$assetFiles = @('app.js', 'style.css', 'style.joam.css', 'admin.css', 'admin.recipient-ui-v1.css', 'payment-pricing.js')
+$stylesheets = @('fonts.css', 'style.css', 'admin.css')
+$assets = Join-Path $PSScriptRoot 'assets'
+$fontFiles = @(Get-ChildItem -LiteralPath (Join-Path $assets 'fonts') -File |
+    Where-Object { $_.Name -cmatch '\.woff2$|-OFL\.txt$' } |
+    Sort-Object Name | ForEach-Object { "fonts/$($_.Name)" })
+$assetFiles = @('app.js') + $stylesheets + $fontFiles
+$images = @(Get-ChildItem -LiteralPath $assets -File -Filter '*.jpeg')
+$available = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::Ordinal)
+foreach ($file in ($assetFiles + @($images.Name))) { [void]$available.Add($file) }
+foreach ($stylesheet in $stylesheets) {
+    $css = Get-Content -Raw -LiteralPath (Join-Path $assets $stylesheet)
+    if ($css -match '@import\b') { throw "$stylesheet must not use CSS imports." }
+    foreach ($reference in [regex]::Matches($css, 'url\(\s*[''"](?<path>.*?)[''"]\s*\)|url\(\s*(?<path>[^)]+?)\s*\)')) {
+        $file = [uri]::UnescapeDataString($reference.Groups['path'].Value)
+        if (!$available.Contains($file)) { throw "$stylesheet references an unpackaged asset: $file" }
+    }
+}
+
+$publicPrefix = 'site'
+if ($ProductionFix) {
+    $publicPrefix = 'joamcollectionconcepts.com.ng/public_html'
+    $privatePrefix = 'joamcollectionconcepts.com.ng/joam-private'
+    $publicFiles = @()
+    $privateFiles = @('config.php', 'admin.legacy.php', 'payment_admin.php')
+} else {
+    $privatePrefix = 'joam-private'
+    $assetFiles += 'payment-pricing.js'
+}
 
 try {
     $archive = [IO.Compression.ZipFile]::Open($temporary, [IO.Compression.ZipArchiveMode]::Create)
     try {
         foreach ($file in $publicFiles) {
-            [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, (Join-Path $PSScriptRoot $file), "site/$file")
+            [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, (Join-Path $PSScriptRoot $file), "$publicPrefix/$file")
         }
         foreach ($file in $privateFiles) {
-            [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, (Join-Path $PSScriptRoot $file), "joam-private/$file")
+            [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, (Join-Path $PSScriptRoot $file), "$privatePrefix/$file")
         }
-        $assets = Join-Path $PSScriptRoot 'assets'
         foreach ($file in $assetFiles) {
-            [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, (Join-Path $assets $file), "site/assets/$file")
+            [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, (Join-Path $assets $file), "$publicPrefix/assets/$file")
         }
-        foreach ($image in Get-ChildItem -LiteralPath $assets -File -Filter '*.jpeg') {
-            [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $image.FullName, "site/assets/$($image.Name)")
+        if (!$ProductionFix) {
+            foreach ($image in $images) {
+                [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $image.FullName, "site/assets/$($image.Name)")
+            }
+            [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, (Join-Path $assets 'uploads.htaccess'), 'site/assets/uploads/.htaccess')
+            $privateRules = $archive.CreateEntry('joam-private/.htaccess')
+            $writer = [IO.StreamWriter]::new($privateRules.Open())
+            try { $writer.WriteLine('Require all denied') } finally { $writer.Dispose() }
         }
-        [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, (Join-Path $assets 'uploads.htaccess'), 'site/assets/uploads/.htaccess')
-        $privateRules = $archive.CreateEntry('joam-private/.htaccess')
-        $writer = [IO.StreamWriter]::new($privateRules.Open())
-        try { $writer.WriteLine('Require all denied') } finally { $writer.Dispose() }
     } finally {
         $archive.Dispose()
     }
