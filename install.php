@@ -17,10 +17,12 @@ function install_store(string $email, #[SensitiveParameter] string $password, st
     if ((int)$lock->fetchColumn() !== 1) throw new DomainException('Setup is running in another request. Try again shortly.');
 
     try {
-        $sql = file_get_contents(__DIR__ . '/database.sql');
-        if ($sql === false) throw new RuntimeException('The database schema is missing.');
-        foreach (explode(';', $sql) as $statement) {
-            if (trim($statement) !== '') $pdo->exec($statement);
+        foreach (['database.sql', 'promotion-upgrade.sql'] as $file) {
+            $sql = file_get_contents(__DIR__ . '/' . $file);
+            if ($sql === false) throw new RuntimeException('The database schema is missing.');
+            foreach (explode(';', $sql) as $statement) {
+                if (trim($statement) !== '') $pdo->exec($statement);
+            }
         }
 
         $usedToken = $pdo->query("SELECT setting_value FROM settings WHERE setting_key='joam_setup_token_used'")->fetchColumn();

@@ -26,11 +26,11 @@ document.addEventListener('DOMContentLoaded', async () => {
       const id = new URL(link.href, location.href).searchParams.get('id');
       const quote = quotes[id];
       const price = link.closest('.product-card')?.querySelector('.price');
-      if (quote && price) showPrice(price, quote.price, 'final price');
+      if (quote && price) showPrice(price, quote.price, 'incl. payment charges');
     }
     if (ownId && quotes[ownId]) {
       const price = document.querySelector('.product-info .price.large');
-      if (price) showPrice(price, quotes[ownId].price, 'final price, including payment charges');
+      if (price) showPrice(price, quotes[ownId].price, 'incl. payment charges, before delivery and coupons');
     }
   } catch (_) {
     /* Keep the server-rendered price if the optional quote request is unavailable. */

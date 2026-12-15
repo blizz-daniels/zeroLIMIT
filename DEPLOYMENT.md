@@ -2,7 +2,7 @@
 
 Use `joam-collection-release.zip` to put your PHP storefront on WhoGoHost, now GO54, at `https://joamcollectionconcepts.com.ng`. All hosting steps use the control panel and your browser. [WhoGoHost client portal](https://panel.whogohost.com/login) · [WhoGoHost hosting information](https://whogohost.com/grounding-page/)
 
-For a store that is already installed using the split release, follow [the production fix guide](PRODUCTION_FIX_GUIDE.md) to apply the incremental styling update.
+For a store that is already installed using the split release, follow [the commerce update guide](COMMERCE_UPDATE_GUIDE.md).
 
 ## 1. Connect the domain and enable HTTPS
 

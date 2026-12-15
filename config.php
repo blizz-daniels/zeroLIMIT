@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/promotions.php';
+
 ini_set('display_errors', '0');
 ini_set('log_errors', '1');
 ini_set('zend.exception_ignore_args', '1');
@@ -116,7 +118,10 @@ function cart_lines(): array {
     $cart = cart(); if (!$cart) return [];
     $ids = array_values(array_unique(array_map(fn($row) => (int)$row['product_id'], $cart)));
     $marks = implode(',', array_fill(0, count($ids), '?'));
-    $stmt = db()->prepare("SELECT p.*,c.name category FROM products p JOIN categories c ON c.id=p.category_id WHERE p.id IN ($marks)"); $stmt->execute($ids);
+    $stmt = db()->prepare("SELECT p.*,c.name category,po.delivery_mode,po.delivery_fee,po.coupons_enabled,po.coupon_id
+        FROM products p JOIN categories c ON c.id=p.category_id
+        LEFT JOIN product_purchase_options po ON po.product_id=p.id WHERE p.id IN ($marks)");
+    $stmt->execute($ids);
     $products = []; foreach ($stmt->fetchAll() as $p) $products[$p['id']] = $p;
     $lines = []; foreach ($cart as $key => $row) if (isset($products[$row['product_id']])) { $p = $products[$row['product_id']]; $p['cart_key']=$key; $p['selected_size']=$row['size']; $p['selected_color']=$row['color']; $p['quantity']=(int)$row['quantity']; $p['unit_price']=product_price($p); $p['line_total']=$p['unit_price']*$p['quantity']; $lines[]=$p; }
     return $lines;
@@ -134,7 +139,7 @@ function admin_signed_in(): bool {
 function admin_required(): void { if (!admin_signed_in()) redirect('admin.php'); }
 function render_header(string $title = ''): void { $notice = flash('notice'); $store = setting('store_name', 'JOAM'); ?>
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#12101c"><title><?=h($title ? "$title | $store" : $store)?></title><link rel="icon" type="image/jpeg" href="assets/joam-logo.jpeg"><link rel="stylesheet" href="<?=h(frontend_asset('fonts.css'))?>"><link rel="stylesheet" href="<?=h(frontend_asset('style.css'))?>"></head><body><div class="announcement">A signature for every entrance <span>&middot;</span> The JOAM royal edit</div><header class="site-header"><a class="wordmark" href="index.php"><img class="brand-crest" src="assets/joam-logo.jpeg" alt=""><span>JOAM<small>collection</small></span></a><button type="button" class="menu-toggle" aria-label="Menu" aria-controls="main-nav" aria-expanded="false">&#9776;</button><nav id="main-nav" class="main-nav" aria-label="Main navigation"><a href="index.php">Home</a><a href="index.php?page=shop">Collection</a><a href="index.php?page=shop&category=Shirts">Shirts</a><a href="index.php?page=shop&category=Trousers">Trousers</a><a href="index.php?page=shop&category=Casuals">Casuals</a><a href="index.php?page=shop&category=Native">Native</a><a href="index.php?page=size-guide">Size guide</a><a href="index.php?page=contact">Contact</a></nav><a class="cart-link" href="index.php?page=cart" aria-label="Shopping cart">Bag <b><?=cart_count()?></b></a></header><?php if ($notice): ?><div class="toast"><?=h($notice)?></div><?php endif; ?><main>
-<?php }
+<?php render_promotion_announcements(); }
 function render_footer(): void { ?>
 </main><footer class="site-footer"><section><a class="wordmark" href="index.php"><img class="brand-crest" src="assets/joam-logo.jpeg" alt=""><span>JOAM<small>collection</small></span></a><p>Heritage forms, modern confidence. Made for every entrance.</p><div class="socials">Instagram &middot; TikTok &middot; Pinterest</div></section><section><h4>Shop</h4><a href="index.php?page=shop&category=Shirts">Shirts</a><a href="index.php?page=shop&category=Trousers">Trousers</a><a href="index.php?page=shop&category=Casuals">Casuals</a><a href="index.php?page=shop&category=Native">Native</a></section><section><h4>Customer care</h4><a href="index.php?page=size-guide">Size guide</a><a href="index.php?page=contact">Contact us</a><a href="index.php?page=about">Delivery information</a><a href="index.php?page=about">Returns &amp; exchanges</a></section><small class="copyright">&copy; <?=date('Y')?> JOAM Collection. Heritage forms, modern confidence. <a href="admin.php">Admin</a></small></footer><script src="<?=h(frontend_asset('app.js'))?>"></script></body></html>
 <?php }

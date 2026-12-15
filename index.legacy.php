@@ -25,7 +25,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 if ($page === 'home') home_page();
 elseif ($page === 'shop' || $page === 'new') shop_page($page === 'new');
 elseif ($page === 'product') product_page();
-elseif ($page === 'confirmation') confirmation_page();
 elseif ($page === 'size-guide') size_guide_page();
 elseif ($page === 'contact') contact_page();
 elseif ($page === 'about') information_page($page);
@@ -65,31 +64,12 @@ function shop_page(bool $onlyNew): void {
 }
 
 function product_page(): void {
-    $id=(int)($_GET['id']??0); $stmt=db()->prepare('SELECT p.*,c.name category FROM products p JOIN categories c ON c.id=p.category_id WHERE p.id=? AND p.status="active"'); $stmt->execute([$id]); $p=$stmt->fetch(); if(!$p){redirect('index.php?page=shop');} db()->prepare('UPDATE products SET views=views+1 WHERE id=?')->execute([$id]);
+    $id=(int)($_GET['id']??0); $stmt=db()->prepare('SELECT p.*,c.name category,po.delivery_mode,po.delivery_fee FROM products p JOIN categories c ON c.id=p.category_id LEFT JOIN product_purchase_options po ON po.product_id=p.id WHERE p.id=? AND p.status="active"'); $stmt->execute([$id]); $p=$stmt->fetch(); if(!$p){redirect('index.php?page=shop');} db()->prepare('UPDATE products SET views=views+1 WHERE id=?')->execute([$id]);
     $images=db()->prepare('SELECT path FROM product_images WHERE product_id=?');$images->execute([$id]);$images=$images->fetchAll(); $sizes=array_filter(array_map('trim',explode(',',$p['sizes']??'')));$colors=array_filter(array_map('trim',explode(',',$p['colors']??'')));$price=product_price($p); $discount=$p['discount_price']!==null?round((1-$price/(float)$p['price'])*100):0;
     render_header($p['name']); ?>
-    <section class="crumbs"><a href="index.php">Home</a> / <a href="index.php?page=shop">Shop</a> / <?=h($p['category'])?></section><section class="product-page"><div class="product-gallery"><div class="main-product-photo"><img src="<?=h($p['image'])?>" alt="<?=h($p['name'])?>"><?php if($p['stock']<1):?><span class="product-badge sold">Out of stock</span><?php endif;?></div><?php if($images):?><div class="thumbs"><img src="<?=h($p['image'])?>" alt=""><!-- Additional uploaded product images --><?php foreach($images as $image):?><img src="<?=h($image['path'])?>" alt="<?=h($p['name'])?> detail"><?php endforeach;?></div><?php endif;?></div><div class="product-info"><p class="eyebrow"><?=h($p['category'])?> · <?=h($p['gender'])?></p><h1><?=h($p['name'])?></h1><div class="price large"><?php if($discount):?><del><?=money((float)$p['price'])?></del><?php endif;?><span><?=money($price)?></span><?php if($discount):?><small>Save <?=$discount?>%</small><?php endif;?></div><p class="product-description"><?=nl2br(h($p['description']))?></p><div class="stock <?=$p['stock']<1?'none':''?>"><?=$p['stock']<1?'Out of stock':$p['stock'].' currently available'?></div><form method="post" class="product-form"><?=csrf_input()?><input type="hidden" name="action" value="add_cart"><input type="hidden" name="product_id" value="<?=$p['id']?>"><input type="hidden" name="return_to" value="index.php?page=product&id=<?=$p['id']?>"><?php if($sizes):?><fieldset><legend>Choose size</legend><div class="option-pills"><?php foreach($sizes as $i=>$size):?><label><input type="radio" name="size" value="<?=h($size)?>" <?=$i===0?'checked':''?>><span><?=h($size)?></span></label><?php endforeach;?></div></fieldset><?php endif;?><?php if($colors):?><fieldset><legend>Choose colour</legend><div class="option-pills colors"><?php foreach($colors as $i=>$color):?><label><input type="radio" name="color" value="<?=h($color)?>" <?=$i===0?'checked':''?>><span><?=h($color)?></span></label><?php endforeach;?></div></fieldset><?php endif;?><div class="purchase-row"><label class="quantity-control"><button type="button" data-qty="minus">−</button><input name="quantity" value="1" min="1" max="<?=$p['stock']?>" type="number"><button type="button" data-qty="plus">+</button></label><button class="button" <?=$p['stock']<1?'disabled':''?>><?=$p['stock']<1?'Currently unavailable':'Add to bag'?> <span>→</span></button></div></form><div class="product-promises"><span>✦ Secure, simple checkout</span><span>↗ Delivery tailored to you</span></div></div></section>
+    <section class="crumbs"><a href="index.php">Home</a> / <a href="index.php?page=shop">Shop</a> / <?=h($p['category'])?></section><section class="product-page"><div class="product-gallery"><div class="main-product-photo"><img src="<?=h($p['image'])?>" alt="<?=h($p['name'])?>"><?php if($p['stock']<1):?><span class="product-badge sold">Out of stock</span><?php endif;?></div><?php if($images):?><div class="thumbs"><img src="<?=h($p['image'])?>" alt=""><!-- Additional uploaded product images --><?php foreach($images as $image):?><img src="<?=h($image['path'])?>" alt="<?=h($p['name'])?> detail"><?php endforeach;?></div><?php endif;?></div><div class="product-info"><p class="eyebrow"><?=h($p['category'])?> · <?=h($p['gender'])?></p><h1><?=h($p['name'])?></h1><div class="price large"><?php if($discount):?><del><?=money((float)$p['price'])?></del><?php endif;?><span><?=money($price)?></span><?php if($discount):?><small>Save <?=$discount?>%</small><?php endif;?></div><p class="product-description"><?=nl2br(h($p['description']))?></p><div class="stock <?=$p['stock']<1?'none':''?>"><?=$p['stock']<1?'Out of stock':$p['stock'].' currently available'?></div><form method="post" class="product-form"><?=csrf_input()?><input type="hidden" name="action" value="add_cart"><input type="hidden" name="product_id" value="<?=$p['id']?>"><input type="hidden" name="return_to" value="index.php?page=product&id=<?=$p['id']?>"><?php if($sizes):?><fieldset><legend>Choose size</legend><div class="option-pills"><?php foreach($sizes as $i=>$size):?><label><input type="radio" name="size" value="<?=h($size)?>" <?=$i===0?'checked':''?>><span><?=h($size)?></span></label><?php endforeach;?></div></fieldset><?php endif;?><?php if($colors):?><fieldset><legend>Choose colour</legend><div class="option-pills colors"><?php foreach($colors as $i=>$color):?><label><input type="radio" name="color" value="<?=h($color)?>" <?=$i===0?'checked':''?>><span><?=h($color)?></span></label><?php endforeach;?></div></fieldset><?php endif;?><div class="purchase-row"><label class="quantity-control"><button type="button" data-qty="minus">−</button><input name="quantity" value="1" min="1" max="<?=$p['stock']?>" type="number"><button type="button" data-qty="plus">+</button></label><button class="button" <?=$p['stock']<1?'disabled':''?>><?=$p['stock']<1?'Currently unavailable':'Add to bag'?> <span>→</span></button></div></form><div class="product-promises"><span>✦ Secure, simple checkout</span><span><?=h(product_delivery_label($p))?></span></div></div></section>
     <?php render_footer();
 }
-
-function confirmation_page(): void {
-    $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
-    if (empty($_SESSION['confirmed_orders'][$id])) {
-        http_response_code(404);
-        render_header('Order unavailable');
-        echo '<section class="empty-state"><p>This order confirmation is unavailable in this browser. Contact JOAM for help.</p></section>';
-        render_footer();
-        return;
-    }
-    $stmt = db()->prepare("SELECT o.*,c.full_name,c.phone FROM orders o JOIN customers c ON c.id=o.customer_id WHERE o.id=? AND o.payment_status IN ('paid','paid_review')");
-    $stmt->execute([$id]);
-    $order = $stmt->fetch();
-    if (!$order) redirect('index.php');
-    $items = db()->prepare('SELECT * FROM order_items WHERE order_id=?');
-    $items->execute([$id]);
-    render_header('Order received'); ?>
-    <section class="confirmation"><div class="checkmark">✓</div><p class="eyebrow">order received</p><h1>Payment <i>received.</i></h1><p>Thank you, <?=h(explode(' ', $order['full_name'])[0])?>. <?= $order['payment_status'] === 'paid_review' ? 'We are checking availability and will contact you with next steps.' : 'We will contact you to confirm delivery.' ?></p><div class="confirmation-number">Order <b><?=h($order['order_number'])?></b><span class="status <?=order_status_class($order['status'])?>"><?=h($order['status'])?></span></div><div class="confirmation-grid"><section><h3>Order details</h3><?php foreach($items->fetchAll() as $item):?><div><span><?=h($item['product_name'])?> × <?=$item['quantity']?></span><b><?=money((float)$item['subtotal'])?></b></div><?php endforeach;?><div class="total"><span>Total</span><b><?=money((float)$order['total'])?></b></div></section><section><h3>Delivery to</h3><p><?=h($order['full_name'])?><br><?=h($order['address'])?><br><?=h($order['city'])?>, <?=h($order['state'])?><br><?=h($order['phone'])?></p><small>Ordered <?=date('F j, Y',strtotime($order['created_at']))?></small></section></div><a class="button" href="index.php?page=shop">Keep exploring <span>→</span></a></section>
-    <?php render_footer(); }
 
 function size_guide_page(): void { render_header('Size Guide'); ?>
     <section class="size-guide-hero"><p class="eyebrow">THE JOAM FIT GUIDE</p><h1>Find your <i>perfect fit.</i></h1><p>Our measurements are taken from the garment, not the body. Lay a piece you already love flat, compare its measurements to the relevant chart, and choose the closest size.</p></section>
@@ -97,9 +77,28 @@ function size_guide_page(): void { render_header('Size Guide'); ?>
     <section class="size-guide-callout"><img src="assets/joam-logo.jpeg" alt="JOAM Collection crest"><div><p class="eyebrow">CONFIDENTLY JOAM</p><h2>Fit is part of the <i>statement.</i></h2><p>Each collection has its own proportions. Always use the chart shown here rather than a size from another brand.</p></div></section>
     <?php render_footer(); }
 
-function contact_page(): void { render_header('Contact'); ?>
-    <section class="contact-page"><p class="eyebrow">SAY HELLO</p><h1>We would <i>love to hear from you.</i></h1><div class="contact-columns"><p>Have a question about an order, size, or one of the pieces in the collection? Our team is here to help.</p><div class="contact-details"><h3>Visit or message JOAM</h3><p><strong>JOAM Collection</strong><br>Plot 25 Block 28 Kemta Housing Estate<br>Idi-Aba, Abeokuta, Ogun State<br>Nigeria</p><p><strong>Call or WhatsApp</strong><br><a href="tel:+2348149590180">+234 814 959 0180</a><br><a href="tel:+2348105027296">+234 810 502 7296</a></p><p><strong>Email</strong><br><a href="mailto:<?=h(setting('contact_email'))?>"><?=h(setting('contact_email'))?></a></p></div></div></section>
-    <?php render_footer(); }
+function contact_page(): void {
+    render_header('Contact'); ?>
+    <section class="contact-page">
+        <p class="eyebrow">SAY HELLO</p>
+        <h1>We would <i>love to hear from you.</i></h1>
+        <div class="contact-columns">
+            <p>Have a question about an order, size, or one of the pieces in the collection? Our team is here to help.</p>
+            <div class="contact-details">
+                <h3>Visit or message JOAM</h3>
+                <p><strong>JOAM Collection</strong><br>Plot 25 Block 28 Kemta Housing Estate<br>Idi-Aba, Abeokuta, Ogun State<br>Nigeria</p>
+                <p><strong>Call or WhatsApp</strong><br>
+                    <a href="tel:+2348149590180">+234 814 959 0180</a><br>
+                    <a href="tel:+2348105027296">+234 810 502 7296</a>
+                </p>
+                <p><strong>Email</strong><br><a href="mailto:<?=h(setting('contact_email'))?>"><?=h(setting('contact_email'))?></a></p>
+                <a class="button contact-whatsapp" href="https://wa.me/2348149590180">
+                    Reach us on WhatsApp <span aria-hidden="true">&rarr;</span>
+                </a>
+            </div>
+        </div>
+    </section>
+<?php render_footer(); }
 
 function information_page(string $page): void { render_header(ucfirst($page)); $isContact=$page==='contact'; ?>
     <section class="info-page"><p class="eyebrow"><?=$isContact?'SAY HELLO':'THE JOAM STORY'?></p><h1><?=$isContact?'We would <i>love to hear from you.</i>':'Modern essentials, <i>made to be lived in.</i>'?></h1><div class="info-columns"><p><?= $isContact ? 'Have a question about an order, size, or one of the pieces in the collection? Our team is here to help.' : 'JOAM is a contemporary menswear collection built around expressive shirting and everyday ease. We select confident patterns, grounded colour, and clean proportions that make getting dressed feel simple.' ?></p><div><h3><?=$isContact?'Contact':'Delivery & returns'?></h3><?php if($isContact):?><p><?=h(setting('contact_email'))?><br><?=h(setting('contact_phone'))?><br><?=h(setting('store_address'))?></p><?php else:?><p>Please <a href="index.php?page=contact">contact JOAM</a> for delivery estimates and help with returns or exchanges.</p><?php endif;?></div></div></section>

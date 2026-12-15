@@ -2,10 +2,11 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/bootstrap.php';
+require_once APP_PRIVATE . '/payments.php';
+require_once APP_PRIVATE . '/promotions_admin.php';
 
 $route = $_GET['page'] ?? '';
 if ($route === 'payments' || $route === 'payment-transactions') {
-    require_once APP_PRIVATE . '/payments.php';
     require_once APP_PRIVATE . '/payment_admin.php';
     if ($route === 'payment-transactions') require_once APP_PRIVATE . '/payment_transactions.php';
     admin_required();
@@ -24,13 +25,10 @@ if ($route === 'payments' || $route === 'payment-transactions') {
 ob_start();
 require APP_PRIVATE . '/admin.presentation.php';
 $html = ob_get_clean();
-require_once APP_PRIVATE . '/payments.php';
 try {
     $html = str_replace('⚙ Settings</a>', '⚙ Settings</a><a href="admin.php?page=payments">₦ Payments</a>', $html);
     $html = str_replace('>Price<input', '>Recipient amount (net)<input', $html);
     $html = str_replace('>Discount price <small>(optional)</small><input', '>Sale recipient amount <small>(optional)</small><input', $html);
-    $html = preg_replace('~<label>Default delivery fee<input[^>]*></label><label>Free delivery threshold<input[^>]*></label>~s', '', $html) ?? $html;
-    $html = preg_replace('~<span>Delivery</span><b>[^<]*</b>~', '', $html) ?? $html;
     if (($route === 'product') && ($id = (int)($_GET['id'] ?? 0))) {
         $stmt = db()->prepare('SELECT p.*,r.name recipient_name,r.subaccount_code FROM products p LEFT JOIN payment_recipients r ON r.id=p.recipient_id WHERE p.id=?');
         $stmt->execute([$id]);

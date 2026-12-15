@@ -1,5 +1,6 @@
 param(
     [switch]$ProductionFix,
+    [switch]$CommerceUpdate,
     [string]$OutputDirectory = $PSScriptRoot
 )
 
@@ -7,7 +8,14 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
-$releaseName = if ($ProductionFix) { 'joam-collection-production-fix.zip' } else { 'joam-collection-release.zip' }
+$isUpdate = $ProductionFix -or $CommerceUpdate
+$releaseName = if ($CommerceUpdate) {
+    'joam-collection-commerce-update.zip'
+} elseif ($ProductionFix) {
+    'joam-collection-production-fix.zip'
+} else {
+    'joam-collection-release.zip'
+}
 $release = Join-Path $OutputDirectory $releaseName
 $temporary = Join-Path $OutputDirectory ('.joam-release-' + [guid]::NewGuid().ToString('N') + '.zip')
 $publicFiles = @(
@@ -17,7 +25,8 @@ $publicFiles = @(
 $privateFiles = @(
     'config.php', 'settings.example.php', 'install.php', 'database.sql', 'index.legacy.php',
     'admin.presentation.php', 'admin.legacy.php', 'cart.php', 'checkout.php', 'payments.php',
-    'payments_flow.php', 'payment_admin.php', 'payment_recipients.php', 'payment_transactions.php'
+    'payments_flow.php', 'payment_admin.php', 'payment_recipients.php', 'payment_transactions.php',
+    'promotions.php', 'promotions_admin.php', 'receipt.php', 'promotion-upgrade.sql'
 )
 $stylesheets = @('fonts.css', 'style.css', 'admin.css')
 $assets = Join-Path $PSScriptRoot 'assets'
@@ -38,15 +47,17 @@ foreach ($stylesheet in $stylesheets) {
 }
 
 $publicPrefix = 'site'
-if ($ProductionFix) {
-    $publicPrefix = 'joamcollectionconcepts.com.ng/public_html'
-    $privatePrefix = 'joamcollectionconcepts.com.ng/joam-private'
-    $publicFiles = @()
-    $privateFiles = @('config.php', 'admin.legacy.php', 'payment_admin.php')
+if ($isUpdate) {
+    $updatePrefix = 'joam-collection-commerce-update'
+    $publicPrefix = "$updatePrefix/public_html"
+    $privatePrefix = "$updatePrefix/joam-private"
+    $publicFiles = @('index.php', 'admin.php', 'payment_cart_quote.php')
+    $privateFiles = @('promotions.php', 'promotions_admin.php', 'receipt.php', 'config.php', 'index.legacy.php',
+        'admin.legacy.php', 'cart.php', 'checkout.php', 'payments_flow.php', 'payment_admin.php')
 } else {
     $privatePrefix = 'joam-private'
-    $assetFiles += 'payment-pricing.js'
 }
+$assetFiles += 'payment-pricing.js'
 
 try {
     $archive = [IO.Compression.ZipFile]::Open($temporary, [IO.Compression.ZipArchiveMode]::Create)
@@ -60,7 +71,10 @@ try {
         foreach ($file in $assetFiles) {
             [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, (Join-Path $assets $file), "$publicPrefix/assets/$file")
         }
-        if (!$ProductionFix) {
+        if ($isUpdate) {
+            [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, (Join-Path $PSScriptRoot 'promotion-upgrade.sql'), "$updatePrefix/database/promotion-upgrade.sql")
+            [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, (Join-Path $PSScriptRoot 'COMMERCE_UPDATE_GUIDE.md'), "$updatePrefix/COMMERCE_UPDATE_GUIDE.md")
+        } else {
             foreach ($image in $images) {
                 [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $image.FullName, "site/assets/$($image.Name)")
             }

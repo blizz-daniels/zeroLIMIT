@@ -1,5 +1,7 @@
 # Update the existing JOAM Collection website
 
+For current ZIPs built from the repository, follow [the commerce update guide](COMMERCE_UPDATE_GUIDE.md). The instructions below apply to the original standalone styling ZIP.
+
 Use `joam-collection-production-fix.zip` for an existing JOAM Collection installation made with the split `joam-collection-release.zip` documented at repository commit `5e027eb`. This update repairs storefront and admin styling. The database needs no migration and there is no setup step.
 
 ## 1. Back up the site
@@ -38,5 +40,3 @@ Keep `settings.local.php`, the existing database, uploaded images, other product
 1. Restore the three backed-up PHP files from `joam-private`, then restore the previous `style.css`, `admin.css`, and `app.js` in `public_html/assets`.
 2. Clear the same caches and recheck the homepage and admin login. The added font files may stay in place. If you choose to remove them, remove only files added by this update.
 3. Keep the existing database in service. Importing the backup would discard any customer or order changes made after the backup.
-
-For a later rebuild, check out the fix and run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\build-release.ps1 -ProductionFix` from the repository. PowerShell 7 also supports `pwsh -NoProfile -File ./build-release.ps1 -ProductionFix`. The ZIP is written to the repository directory.
