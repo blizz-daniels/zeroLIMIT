@@ -1,0 +1,10 @@
+# Update the JOAM storefront on WhoGoHost
+
+Use `joam-whogohost-homepage-pricing.zip` on the existing site at `joamcollectionconcepts.com.ng`. It updates the two homepage features and keeps the payment breakdown private. The checkout still calculates the full charge on the server. The bag, checkout, and receipt show a single total. Product pages show the selling price directly from PHP.
+
+1. Check that your installed storefront includes the commerce update with coupons and the payment receipt. In your hosting File Manager, find the site's document root, usually `public_html`, and the sibling `joam-private` folder. In DirectAdmin these normally sit in `domains/joamcollectionconcepts.com.ng/`.
+2. Save a private backup of the files this archive replaces. Extract the ZIP outside the document root. Copy the contents of `public_html/` and `joam-private/` to their matching live folders. Copy the stylesheet, photos, partials, and then the PHP files during the same update. If you customized a file on the host, merge its changes before replacing it.
+3. Keep the current database, uploads, and `settings.local.php`. This update requires no SQL import. Refresh the site in a private window after copying the files. If your hosting dashboard or CDN caches these pages or quote responses, clear its cache for the updated site.
+4. Check the homepage at phone and desktop widths, then open a product and add it to the bag. Confirm there is one price on the product and one final amount in the bag and checkout. Apply a valid coupon and check that the total responds. The product quote returns only the selling price, and the cart quote returns only the total. Use a receipt from a completed test order to verify the total paid and payment reference.
+
+If your installation stores the application PHP files in the document root, use the same file locations as your existing installation. Preserve its access rules for private PHP files. To roll back, restore the backed-up files. Keep the current database so orders placed after the update are retained.

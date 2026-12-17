@@ -28,6 +28,7 @@ $privateFiles = @(
     'payments_flow.php', 'payment_admin.php', 'payment_recipients.php', 'payment_transactions.php',
     'promotions.php', 'promotions_admin.php', 'receipt.php', 'promotion-upgrade.sql'
 )
+$homepagePartials = @('partials/joam-refresh/campaign.php', 'partials/joam-refresh/editorial.php')
 $stylesheets = @('fonts.css', 'style.css', 'admin.css')
 $assets = Join-Path $PSScriptRoot 'assets'
 $fontFiles = @(Get-ChildItem -LiteralPath (Join-Path $assets 'fonts') -File |
@@ -51,13 +52,17 @@ if ($isUpdate) {
     $updatePrefix = 'joam-collection-commerce-update'
     $publicPrefix = "$updatePrefix/public_html"
     $privatePrefix = "$updatePrefix/joam-private"
-    $publicFiles = @('index.php', 'admin.php', 'payment_cart_quote.php')
+    $publicFiles = @('index.php', 'admin.php', 'payment_cart_quote.php', 'payment_quote.php')
     $privateFiles = @('promotions.php', 'promotions_admin.php', 'receipt.php', 'config.php', 'index.legacy.php',
-        'admin.legacy.php', 'cart.php', 'checkout.php', 'payments_flow.php', 'payment_admin.php')
+        'admin.legacy.php', 'cart.php', 'checkout.php', 'payments.php', 'payments_flow.php', 'payment_admin.php')
 } else {
     $privatePrefix = 'joam-private'
 }
+$privateFiles += $homepagePartials
 $assetFiles += 'payment-pricing.js'
+$assetFiles += @(Get-ChildItem -LiteralPath (Join-Path $assets 'joam-refresh') -File |
+    Where-Object { $_.Name -cmatch '\.(css|webp)$' } |
+    Sort-Object Name | ForEach-Object { "joam-refresh/$($_.Name)" })
 
 try {
     $archive = [IO.Compression.ZipFile]::Open($temporary, [IO.Compression.ZipArchiveMode]::Create)

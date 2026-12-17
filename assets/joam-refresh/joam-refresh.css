@@ -1,0 +1,184 @@
+.joam-campaign,
+.joam-editorial {
+  --joam-paper: #f6ebde;
+  --joam-ink: #1c1210;
+  background: var(--joam-ink);
+  color: var(--joam-paper);
+}
+
+.joam-campaign {
+  display: grid;
+  grid-template-columns: minmax(0, 1.16fr) minmax(0, .84fr);
+  min-block-size: clamp(33rem, 52vw, 48rem);
+  border-block-end: 1px solid #9a7055;
+}
+
+.joam-campaign__lead,
+.joam-campaign__native {
+  position: relative;
+  min-inline-size: 0;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.joam-campaign__lead {
+  display: flex;
+  align-items: flex-end;
+}
+
+.joam-campaign__native {
+  display: block;
+  border-inline-start: 1px solid #fff4e225;
+}
+
+.joam-campaign__photo {
+  display: block;
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  object-position: 58% center;
+}
+
+.joam-campaign__native .joam-campaign__photo { object-position: 49% center; }
+
+.joam-campaign__lead::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(0deg, #130c0aed, #130c0a00 69%),
+    linear-gradient(90deg, #130c0acf, #130c0a1f 73%, #130c0a00);
+  pointer-events: none;
+}
+
+.joam-campaign__copy {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  justify-items: start;
+  gap: clamp(1.25rem, 2.5vw, 2rem);
+  padding: clamp(1.5rem, 4.2vw, 4rem) clamp(1.2rem, 5vw, 5rem);
+}
+
+.joam-campaign__headline {
+  margin: 0;
+  color: inherit;
+  font-family: var(--serif, Georgia, serif);
+  font-weight: 600;
+  font-size: clamp(3.5rem, 5.75vw, 7rem);
+  line-height: .86;
+  letter-spacing: -.052em;
+}
+
+.joam-campaign__headline em {
+  color: #edc7a7;
+  font-weight: 500;
+}
+
+.joam-feature-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 1.4rem;
+  min-block-size: 3rem;
+  padding: .75rem 1.15rem;
+  background: var(--joam-paper);
+  color: var(--joam-ink);
+  font-size: .78rem;
+  font-weight: 800;
+  letter-spacing: .045em;
+  text-decoration: none;
+  border: 1px solid var(--joam-paper);
+  transition: color .18s, background .18s;
+}
+
+.joam-feature-link:hover {
+  color: var(--joam-paper);
+  background: var(--joam-ink);
+}
+
+.joam-campaign a:focus-visible,
+.joam-editorial a:focus-visible {
+  outline: 3px solid #ffdb96;
+  outline-offset: 4px;
+}
+
+.joam-campaign__native:focus-visible { outline-offset: -6px; }
+
+.joam-editorial {
+  --joam-ink: #181d17;
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr);
+  border-block: 1px solid #62503c;
+  scroll-margin-block-start: 6rem;
+}
+
+.joam-editorial__image {
+  position: relative;
+  min-block-size: clamp(25rem, 35vw, 42rem);
+}
+
+.joam-editorial__image img {
+  display: block;
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  object-position: 38% 26%;
+}
+
+.joam-editorial__copy {
+  display: grid;
+  align-content: center;
+  justify-items: start;
+  gap: clamp(.9rem, 1.8vw, 1.5rem);
+  min-inline-size: 0;
+  padding: clamp(1.5rem, 5vw, 5.25rem);
+  border-inline-start: 1px solid #62503c;
+}
+
+.joam-editorial__copy h2 {
+  margin: 0;
+  color: inherit;
+  font: 600 clamp(3rem, 5vw, 6rem) / .91 var(--serif, Georgia, serif);
+  letter-spacing: -.043em;
+}
+
+.joam-editorial__copy em {
+  display: block;
+  color: #d3c9a8;
+  font-weight: 500;
+}
+
+.joam-editorial__copy p {
+  max-inline-size: 35ch;
+  margin: 0;
+  color: #e3dace;
+  font-size: clamp(.96rem, 1.3vw, 1.12rem);
+  line-height: 1.6;
+}
+
+@media (max-width: 900px) {
+  .joam-campaign { grid-template-columns: minmax(0, 1fr); min-block-size: 0; }
+  .joam-campaign__lead { min-block-size: clamp(24rem, 78vw, 37rem); }
+  .joam-campaign__native { border-inline-start: 0; border-block-start: 1px solid #fff4e225; aspect-ratio: 3 / 2; }
+  .joam-campaign__photo { object-position: 57% 40%; }
+  .joam-campaign__native .joam-campaign__photo { object-position: center; }
+  .joam-campaign__lead::after {
+    background: linear-gradient(0deg, #130c0af2, #130c0a79 35%, #130c0a00 70%);
+  }
+  .joam-campaign__headline { font-size: clamp(3rem, 10vw, 5.25rem); }
+}
+
+@media (max-width: 760px) {
+  .joam-editorial { grid-template-columns: minmax(0, 1fr); }
+  .joam-editorial__image { min-block-size: 0; aspect-ratio: 5 / 4; }
+  .joam-editorial__copy { border-inline-start: 0; border-block-start: 1px solid #62503c; }
+  .joam-editorial__copy h2 { font-size: clamp(2.75rem, 9.5vw, 4.6rem); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .joam-feature-link { transition: none; }
+}

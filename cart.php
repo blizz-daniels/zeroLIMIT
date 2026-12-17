@@ -19,10 +19,10 @@ function customer_cart_page(): void
     <?php else: ?>
         <section class="cart-layout"><form method="post" class="cart-items"><?=csrf_input()?><input type="hidden" name="action" value="update_cart">
         <?php foreach ($lines as $line): ?>
-            <article class="cart-line"><img src="<?=h($line['image'])?>" alt="<?=h($line['name'])?>"><div><p><?=h($line['category'])?></p><h3><?=h($line['name'])?></h3><?php if($line['selected_size']):?><small>Size: <?=h($line['selected_size'])?></small><?php endif;?><?php if($line['selected_color']):?><small>Colour: <?=h($line['selected_color'])?></small><?php endif;?><?php if($line['delivery_mode']==='pickup'):?><small>Pickup only</small><?php endif;?></div><label class="inline-qty">Qty <input type="number" min="1" name="quantities[<?=h($line['cart_key'])?>]" value="<?=$line['quantity']?>"></label><strong><?=payment_money_kobo(payment_decimal_to_kobo($line['discount_price'] ?? $line['price']) * (int)$line['quantity'])?></strong><button name="remove[<?=h($line['cart_key'])?>]" value="1" class="remove" aria-label="Remove <?=h($line['name'])?>">&times;</button></article>
+            <article class="cart-line"><img src="<?=h($line['image'])?>" alt="<?=h($line['name'])?>"><div><p><?=h($line['category'])?></p><h3><?=h($line['name'])?></h3><?php if($line['selected_size']):?><small>Size: <?=h($line['selected_size'])?></small><?php endif;?><?php if($line['selected_color']):?><small>Colour: <?=h($line['selected_color'])?></small><?php endif;?><?php if($line['delivery_mode']==='pickup'):?><small>Pickup only</small><?php endif;?></div><label class="inline-qty">Qty <input type="number" min="1" name="quantities[<?=h($line['cart_key'])?>]" value="<?=$line['quantity']?>"></label><button name="remove[<?=h($line['cart_key'])?>]" value="1" class="remove" aria-label="Remove <?=h($line['name'])?>">&times;</button></article>
         <?php endforeach; ?>
         <button class="text-link update">Update bag &rarr;</button></form>
-        <aside class="order-summary checkout-summary" data-payment-cart-summary>
+        <aside class="order-summary checkout-summary">
             <h2>Order summary</h2>
             <?php if ($quote): ?>
                 <?php render_coupon_form($quote); render_purchase_totals($quote); ?>

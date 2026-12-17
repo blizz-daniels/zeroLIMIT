@@ -56,7 +56,7 @@ function confirmation_page(): void
                 <?php endif; ?>
             </dl>
             <table class="receipt-items">
-                <thead><tr><th scope="col">Item</th><th scope="col">Qty</th><th scope="col">Unit price</th><th scope="col">Amount</th></tr></thead>
+                <thead><tr><th scope="col">Item</th><th scope="col">Qty</th></tr></thead>
                 <tbody>
                 <?php foreach ($items as $item): ?>
                     <tr>
@@ -66,20 +66,14 @@ function confirmation_page(): void
                             <?php if (in_array((int)$item['id'], $pickupItems, true)): ?><small>Pickup only</small><?php endif; ?>
                         </th>
                         <td><?=(int)$item['quantity']?></td>
-                        <td><?=money((float)$item['unit_price'])?></td>
-                        <td><?=money((float)$item['subtotal'])?></td>
                     </tr>
                 <?php endforeach; ?>
                 </tbody>
             </table>
             <dl class="receipt-totals">
-                <div><dt>Items subtotal</dt><dd><?=money((float)$order['subtotal'])?></dd></div>
                 <?php if ($order['coupon_code'] !== null): ?>
-                    <div><dt>Coupon <?=h($order['coupon_code'])?></dt><dd><?= (float)$order['coupon_discount'] > 0 ? '&minus;' . money((float)$order['coupon_discount']) : 'Applied' ?></dd></div>
+                    <div><dt>Coupon <?=h($order['coupon_code'])?></dt><dd>Applied</dd></div>
                 <?php endif; ?>
-                <div><dt><?= $fulfillment === 'pickup' ? 'Pickup' : 'Delivery' ?></dt><dd><?= (float)$order['delivery_fee'] > 0 ? money((float)$order['delivery_fee']) : 'Free' ?></dd></div>
-                <div><dt>Service charge</dt><dd><?=money((float)$order['service_charge'])?></dd></div>
-                <div><dt>Payment processing</dt><dd><?=money((float)$order['paystack_fee'])?></dd></div>
                 <div class="receipt-total"><dt>Total paid</dt><dd><?=money((float)$order['total'])?></dd></div>
             </dl>
             <div class="receipt-addresses">

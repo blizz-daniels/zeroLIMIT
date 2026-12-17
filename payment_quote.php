@@ -6,6 +6,7 @@ require_once __DIR__ . '/bootstrap.php';
 require_once APP_PRIVATE . '/payments.php';
 
 header('Content-Type: application/json; charset=utf-8');
+header('Cache-Control: no-store');
 
 try {
     $ids = array_values(array_unique(array_filter(array_map('intval', explode(',', (string)($_GET['ids'] ?? ''))))));
@@ -17,11 +18,8 @@ try {
     $quotes = [];
     foreach ($stmt->fetchAll() as $product) {
         $base = $product['discount_price'] !== null ? (string)$product['discount_price'] : (string)$product['price'];
-        $quote = payment_quote_naira($base);
         $quotes[$product['id']] = [
-            'base' => payment_amount_text($quote['base_kobo']),
-            'price' => payment_amount_text($quote['gross_kobo']),
-            'charges' => payment_amount_text($quote['charge_kobo']),
+            'price' => payment_amount_text(payment_public_price_kobo($base)),
         ];
     }
     echo json_encode(['status' => true, 'quotes' => $quotes], JSON_THROW_ON_ERROR);

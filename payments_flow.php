@@ -8,7 +8,7 @@ function payment_cart_quote(array $lines): array {
         if (empty($line['recipient_id'])) throw new DomainException('One or more items are currently unavailable for online payment. Please contact JOAM.');
         $recipientIds[(int)$line['recipient_id']] = true;
     }
-    if (count($recipientIds) !== 1) throw new DomainException('Items for different recipients must be purchased in separate orders.');
+    if (count($recipientIds) !== 1) throw new DomainException('These items need to be purchased in separate orders.');
     $recipient = payment_get_recipient((int)array_key_first($recipientIds));
     if (!$recipient || !preg_match('/^ACCT_[A-Za-z0-9]+$/', $recipient['subaccount_code'])) {
         throw new DomainException('Online payment is unavailable for these items. Please contact JOAM.');
@@ -17,11 +17,12 @@ function payment_cart_quote(array $lines): array {
 }
 
 function payment_review_key(array $quote): string {
-    return hash('sha256', json_encode([
+    $secret = $_SESSION['payment_review_secret'] ??= bin2hex(random_bytes(32));
+    return hash_hmac('sha256', json_encode([
         $quote['items_kobo'], $quote['discount_kobo'], $quote['delivery_kobo'],
         $quote['gross_kobo'], $quote['service_kobo'], $quote['paystack_kobo'],
         $quote['coupon_code'], $quote['fulfillment'], (int)$quote['recipient']['id'], cart(),
-    ], JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE));
+    ], JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE), $secret);
 }
 
 function payment_checkout_field(string $field, string $label, int $limit, bool $required = true): string {

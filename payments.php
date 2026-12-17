@@ -24,6 +24,11 @@ function payment_quote_kobo(int $baseKobo): array { $service=payment_ceil_div($b
 function payment_quote_naira(string|int|float $base): array { return payment_quote_kobo(payment_decimal_to_kobo($base)); }
 function payment_customer_price(string|int|float $base): float { return (float)payment_kobo_to_naira(payment_quote_naira($base)['gross_kobo']); }
 
+function payment_public_price_kobo(string|int|float $price): int {
+    $kobo = payment_decimal_to_kobo($price);
+    return $kobo > 0 ? payment_quote_kobo($kobo)['gross_kobo'] : 0;
+}
+
 function payment_store_setting(PDO $pdo,string $key,string $value): void { $pdo->prepare('INSERT INTO settings (setting_key,setting_value) VALUES (?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)')->execute([$key,$value]); }
 function payment_default_setting(PDO $pdo,string $key,string $value): void { $pdo->prepare('INSERT IGNORE INTO settings (setting_key,setting_value) VALUES (?,?)')->execute([$key,$value]); }
 function payment_column_exists(PDO $pdo,string $table,string $column): bool { $stmt=$pdo->prepare('SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name=? AND column_name=?');$stmt->execute([$table,$column]);return (int)$stmt->fetchColumn()>0; }

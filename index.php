@@ -36,7 +36,5 @@ if ($route === 'cart') {
     exit;
 }
 
-ob_start();
+require_once APP_PRIVATE . '/payments.php';
 require APP_PRIVATE . '/index.legacy.php';
-$html = ob_get_clean();
-echo str_replace('</body>', '<script src="' . h(frontend_asset('payment-pricing.js')) . '"></script></body>', $html);

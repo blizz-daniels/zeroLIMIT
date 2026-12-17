@@ -66,7 +66,7 @@ function product_delivery_label(array $product): string
         foreach (active_promotions() as $promotion) {
             if ($promotion['delivery_offer'] === 'automatic') return 'Free delivery during the promotion';
         }
-        return 'Delivery per item ' . currency_symbol() . number_format((float)$product['delivery_fee'], 2);
+        return 'Delivery available';
     }
     return 'Free delivery';
 }
@@ -176,13 +176,9 @@ function render_coupon_form(array $quote): void
 function render_purchase_totals(array $quote): void
 {
     ?>
-    <div class="payment-line"><span>Items subtotal</span><b><?=payment_money_kobo($quote['items_kobo'])?></b></div>
     <?php if ($quote['coupon_code'] !== null): ?>
-        <div class="payment-line"><span>Coupon <?=h($quote['coupon_code'])?></span><b><?= $quote['discount_kobo'] > 0 ? '&minus;' . payment_money_kobo($quote['discount_kobo']) : 'Applied' ?></b></div>
+        <p class="payment-note">Coupon <?=h($quote['coupon_code'])?> applied.</p>
     <?php endif; ?>
-    <div class="payment-line"><span><?= $quote['fulfillment'] === 'pickup' ? 'Pickup' : 'Delivery' ?></span><b><?= $quote['delivery_kobo'] > 0 ? payment_money_kobo($quote['delivery_kobo']) : 'Free' ?></b></div>
-    <div class="payment-line service"><span>Service charge</span><b><?=payment_money_kobo($quote['service_kobo'])?></b></div>
-    <div class="payment-line service"><span>Payment processing</span><b><?=payment_money_kobo($quote['paystack_kobo'])?></b></div>
     <div class="payment-line total"><span>Total to pay</span><b><?=payment_money_kobo($quote['gross_kobo'])?></b></div>
     <?php if ($quote['fulfillment'] === 'mixed'): ?><p class="payment-note">Pickup-only items must be collected from JOAM. The other items will be delivered.</p><?php endif; ?>
     <?php

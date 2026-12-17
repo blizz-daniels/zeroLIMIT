@@ -33,7 +33,6 @@ function render_paystack_checkout(): void {
                     <div class="summary-product">
                         <img src="<?=h($line['image'])?>" alt="">
                         <span><?=h($line['name'])?><small>&times; <?=$line['quantity']?><?= $line['delivery_mode'] === 'pickup' ? ' · Pickup only' : '' ?></small></span>
-                        <b><?=payment_money_kobo(payment_decimal_to_kobo($line['discount_price'] ?? $line['price']) * (int)$line['quantity'])?></b>
                     </div>
                 <?php endforeach; ?>
             <?php endif; ?>
