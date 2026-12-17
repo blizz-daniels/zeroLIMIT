@@ -1,6 +1,8 @@
 # Update the live JOAM Collection store
 
-Use `joam-collection-commerce-update.zip` for the existing split installation. In DirectAdmin **File Manager**, open `domains/joamcollectionconcepts.com.ng` and confirm that the live `joam-private` and `public_html` folders sit next to each other. [WHOGOHOST login](https://panel.whogohost.com/login) · [GO54 File Manager guide](https://knowledgebase.go54.com/en/article/368-how-to-create-htaccess-file-in-direct-admin-control-panel)
+Use `joam-collection-commerce-update.zip` to install paid-order receipts, product coupons, admin announcements, and the homepage WhatsApp button together. If the commerce update is already installed, `joam-collection-whatsapp-update.zip` contains only the two files needed for the WhatsApp button.
+
+In DirectAdmin **File Manager**, open `domains/joamcollectionconcepts.com.ng` and confirm that the live `joam-private` and `public_html` folders sit next to each other. [WHOGOHOST login](https://panel.whogohost.com/login) · [GO54 File Manager guide](https://knowledgebase.go54.com/en/article/368-how-to-create-htaccess-file-in-direct-admin-control-panel)
 
 ## Back up the site and import the upgrade
 
@@ -27,6 +29,7 @@ Keep `settings.local.php`, the existing Paystack configuration, any uploaded pro
 2. Open **Admin → News & Promos**. Edit the December campaign or add another announcement. The seeded offer runs December 1–31, 2026, inclusive, in Nigeria time. Leave the coupon code blank when creating a plain announcement or a storewide free-delivery offer.
 3. Open **Admin → Products → Edit → Delivery and coupons**. Choose free delivery, paid delivery with a fee per unit, or pickup only. Choose which coupon the product accepts. Existing products start with free delivery and can accept any active coupon. A storewide free-delivery offer waives charges on paid-delivery products. Pickup-only items stay available for collection.
 4. After Paystack confirms a purchase, the shopper sees the JOAM receipt with the items, discounts, delivery, fees, amount paid, and payment reference. **Print or save as PDF** opens the browser's print dialog. Staff can reopen the receipt from **Admin → Orders → View payment receipt**.
+5. On the homepage, check that the chat icon stays in the bottom-left corner while you scroll. It should open the same WhatsApp chat as the button on the Contact page.
 
 Delivery charges go to JOAM's main Paystack account. The discounted merchandise amount goes to the product's existing recipient. One recipient per order still applies. [Paystack single-split documentation](https://paystack.com/docs/v2/payments/split-payments/single-split)
 

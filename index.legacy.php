@@ -1,6 +1,8 @@
 <?php
 if (!defined('APP_PRIVATE')) { http_response_code(404); exit; }
 
+const JOAM_WHATSAPP_URL = 'https://wa.me/2348149590180';
+
 $page = $_GET['page'] ?? 'home';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -42,6 +44,9 @@ function home_page(): void {
     <section class="section products-section"><div class="section-heading"><div><p class="eyebrow">JUST LANDED</p><h2>New to the <i>royal edit.</i></h2></div><a class="text-link" href="index.php?page=new">See new arrivals →</a></div><div class="product-grid"><?php foreach($new as $product) product_card($product); ?></div></section>
     <section class="values"><article><span>01</span><h3>Signature detail</h3><p>Distinct prints, trims, and embroidery with purpose.</p></article><article><span>02</span><h3>Heritage, reworked</h3><p>Traditional references expressed with a modern eye.</p></article><article><span>03</span><h3>Comfort in form</h3><p>Pieces meant to move with every occasion.</p></article><article><span>04</span><h3>Find your fit</h3><p>Clear garment measurements for confident ordering.</p></article></section>
     <section class="cta"><p class="eyebrow">THE JOAM COLLECTION</p><h2>Make every entrance<br><i>your own.</i></h2><div class="button-row center"><a class="button" href="index.php?page=shop">Enter the collection <span>→</span></a><a class="text-link" href="index.php?page=size-guide">View size guide</a></div></section>
+    <a class="home-whatsapp" href="<?=h(JOAM_WHATSAPP_URL)?>" aria-label="Chat with JOAM on WhatsApp">
+        <span class="home-whatsapp-icon" aria-hidden="true">•••</span>
+    </a>
     <?php render_footer();
 }
 
@@ -92,7 +97,7 @@ function contact_page(): void {
                     <a href="tel:+2348105027296">+234 810 502 7296</a>
                 </p>
                 <p><strong>Email</strong><br><a href="mailto:<?=h(setting('contact_email'))?>"><?=h(setting('contact_email'))?></a></p>
-                <a class="button contact-whatsapp" href="https://wa.me/2348149590180">
+                <a class="button contact-whatsapp" href="<?=h(JOAM_WHATSAPP_URL)?>">
                     Reach us on WhatsApp <span aria-hidden="true">&rarr;</span>
                 </a>
             </div>
